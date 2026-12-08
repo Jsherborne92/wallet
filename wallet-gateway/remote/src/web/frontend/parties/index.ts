@@ -20,14 +20,18 @@ import {
     syncWallets,
     walletSyncResultToast,
 } from '@canton-network/core-wallet-ui-components/logic'
-import type { Wallet } from '@canton-network/core-wallet-user-rpc-client'
+import type {
+    SigningProviders,
+    Wallet,
+} from '@canton-network/core-wallet-user-rpc-client'
 import type UserApiClient from '@canton-network/core-wallet-user-rpc-client'
 import { css, html } from 'lit'
 import { customElement, state } from 'lit/decorators.js'
 
 import { detectCurrentOrigin } from '../listeners.ts'
-import '../index.ts'
 import { setLocationHref } from '../navigation.ts'
+import '../index.ts'
+import { PAGE_HELP } from '../page-help.ts'
 import { createUserClient } from '../rpc-client.ts'
 import { stateManager } from '../state-manager.ts'
 import { showToast } from '../utils.ts'
@@ -42,6 +46,9 @@ export class UserUiParties extends BaseElement {
 
     @state()
     accessor client: UserApiClient | null = null
+
+    @state()
+    accessor signingProviders: SigningProviders = []
 
     @state()
     accessor syncNeeded = false
@@ -83,9 +90,8 @@ export class UserUiParties extends BaseElement {
         }
 
         return html`
-            <wg-page-header heading="Parties">
+            <wg-page-header heading="Parties" .help=${PAGE_HELP.parties}>
                 <wg-wallets-sync
-                    slot="title-suffix"
                     ?syncNeeded=${this.syncNeeded}
                     ?syncing=${this.syncing}
                     @wallets-sync=${this._onWalletsSync}
@@ -101,14 +107,22 @@ export class UserUiParties extends BaseElement {
                 </button>
             </wg-page-header>
 
-            <wg-wallet-list
-                .wallets=${this.wallets}
-                ?loading=${this.loading}
-                nonEditableSigningProviderId=${SigningProvider.PARTICIPANT}
-                @wallet-allocate=${this._onAllocateParty}
-                @wallet-edit=${this._onWalletEdit}
-                @wallet-set-primary=${this._onSetPrimary}
-            ></wg-wallet-list>
+            ${
+                this.wallets?.length === 0
+                    ? html`<p class="mb-0 text-body-secondary">
+                          No parties yet. Create one with New, or refresh the
+                          list if the party already exists on the ledger.
+                      </p>`
+                    : html`<wg-wallet-list
+                          .wallets=${this.wallets}
+                          .signingProviders=${this.signingProviders}
+                          ?loading=${this.loading}
+                          nonEditableSigningProviderId=${SigningProvider.PARTICIPANT}
+                          @wallet-allocate=${this._onAllocateParty}
+                          @wallet-edit=${this._onWalletEdit}
+                          @wallet-set-primary=${this._onSetPrimary}
+                      ></wg-wallet-list>`
+            }
         `
     }
 
@@ -120,6 +134,7 @@ export class UserUiParties extends BaseElement {
         )
         this.showCreationToastIfNeeded()
         void this.refreshSyncNeeded()
+        void this.loadSigningProviders()
         void this.updateWallets()
     }
 
@@ -132,6 +147,19 @@ export class UserUiParties extends BaseElement {
 
         url.searchParams.delete(PARTY_STATUS_PARAM)
         window.history.replaceState({}, '', url.toString())
+    }
+
+    /** The signing providers, to show their names instead of their ids */
+    private async loadSigningProviders() {
+        if (!this.client) return
+        try {
+            const { signingProviders } = await this.client.request({
+                method: 'listSigningProviders',
+            })
+            this.signingProviders = signingProviders
+        } catch {
+            // Without the names, the cards show the ids
+        }
     }
 
     private async refreshSyncNeeded() {

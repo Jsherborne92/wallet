@@ -5,6 +5,7 @@ import {
     SigningProviderChangeEvent,
     WalletCardSelectEvent,
     WalletCreateEvent,
+    type WgPageHeader,
     type WgWalletCreateForm,
 } from '@canton-network/core-wallet-ui-components'
 import type {
@@ -87,6 +88,7 @@ vi.mock('@canton-network/core-wallet-ui-components', async (importOriginal) => {
     }
 })
 
+import { PAGE_HELP } from '../page-help.ts'
 import './index.ts'
 import type { UserUiSelfIssuedLogin } from './index.ts'
 
@@ -155,7 +157,11 @@ describe('UserUiSelfIssuedLogin', () => {
         handleErrorToast.mockReset()
         showToast.mockReset()
         listSigningProvidersRequest.mockResolvedValue({
-            signingProviders: ['participant', 'wallet-kernel', 'fireblocks'],
+            signingProviders: [
+                { id: 'participant', label: 'participant' },
+                { id: 'wallet-kernel', label: 'wallet-kernel' },
+                { id: 'fireblocks', label: 'fireblocks' },
+            ],
         })
         mockCreateUserClient.mockResolvedValue(createMockUserClient())
     })
@@ -186,8 +192,8 @@ describe('UserUiSelfIssuedLogin', () => {
             await waitUntil(() => form.signingProviders.length > 0)
             expect(listSigningProvidersRequest).toHaveBeenCalledOnce()
             expect(form.signingProviders).toEqual([
-                'wallet-kernel',
-                'fireblocks',
+                { id: 'wallet-kernel', label: 'wallet-kernel' },
+                { id: 'fireblocks', label: 'fireblocks' },
             ])
             expect(form.signingProvidersLoading).toBe(false)
         })
@@ -607,9 +613,10 @@ describe('UserUiSelfIssuedLogin', () => {
         await waitUntil(
             () => element.shadowRoot?.querySelector('[role="alert"]') !== null
         )
-        expect(element.shadowRoot?.querySelector('h1')?.textContent).toContain(
-            'Select authentication party'
-        )
+        const header =
+            element.shadowRoot?.querySelector<WgPageHeader>('wg-page-header')
+        expect(header?.heading).toBe('Select authentication party')
+        expect(header?.help).toBe(PAGE_HELP.selfIssuedLogin)
         expect(
             element.shadowRoot
                 ?.querySelector('[role="alert"]')

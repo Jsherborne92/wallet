@@ -3,6 +3,7 @@
 
 import {
     WalletCreateEvent,
+    type WgPageHeader,
     type WgWalletCreateForm,
 } from '@canton-network/core-wallet-ui-components'
 import { fixture, waitUntil } from '@open-wc/testing-helpers'
@@ -53,10 +54,12 @@ vi.mock('@canton-network/core-wallet-ui-components', async (importOriginal) => {
     }
 })
 
-import './index.ts'
 import type { Key } from '@canton-network/core-signing-lib'
+
+import './index.ts'
 import { WALLET_STATUS_CODE } from '@canton-network/core-wallet-ui-components/logic'
 
+import { PAGE_HELP } from '../../page-help.ts'
 import type { UserUiAddParty } from './index.ts'
 
 type MockRequestHandler = (request: {
@@ -97,7 +100,10 @@ describe('UserUiAddParty', () => {
         mockCreateUserClient.mockResolvedValue(createMockUserClient())
         requestHandlers = {
             listSigningProviders: async () => ({
-                signingProviders: ['participant', 'wallet-kernel'],
+                signingProviders: [
+                    { id: 'participant', label: 'participant' },
+                    { id: 'wallet-kernel', label: 'wallet-kernel' },
+                ],
             }),
             listSigningProviderKeys: async () => ({
                 keys: [
@@ -133,12 +139,20 @@ describe('UserUiAddParty', () => {
         expect(getCreateForm(el)).not.toBeNull()
     })
 
+    it('links the header info icon to the create party docs', async () => {
+        const el = await renderElement()
+        const header =
+            el.shadowRoot?.querySelector<WgPageHeader>('wg-page-header')
+
+        expect(header?.help).toBe(PAGE_HELP.createParty)
+    })
+
     it('loads signing providers and passes the loading state to the form', async () => {
         let resolveSigningProviders!: (value: {
-            signingProviders: string[]
+            signingProviders: { id: string; label: string }[]
         }) => void
         const signingProvidersDeferred = new Promise<{
-            signingProviders: string[]
+            signingProviders: { id: string; label: string }[]
         }>((resolve) => {
             resolveSigningProviders = resolve
         })
@@ -165,7 +179,10 @@ describe('UserUiAddParty', () => {
         ).toBe('Loading signing providers...')
 
         resolveSigningProviders({
-            signingProviders: ['participant', 'fireblocks'],
+            signingProviders: [
+                { id: 'participant', label: 'participant' },
+                { id: 'fireblocks', label: 'fireblocks' },
+            ],
         })
 
         await waitUntil(
@@ -176,7 +193,10 @@ describe('UserUiAddParty', () => {
                 )
         )
         expect(form?.signingProvidersLoading).toBe(false)
-        expect(form?.signingProviders).toEqual(['participant', 'fireblocks'])
+        expect(form?.signingProviders).toEqual([
+            { id: 'participant', label: 'participant' },
+            { id: 'fireblocks', label: 'fireblocks' },
+        ])
         expect(mockRequest).toHaveBeenCalledWith({
             method: 'listSigningProviders',
         })
@@ -285,7 +305,11 @@ describe('UserUiAddParty', () => {
             resolveKeys = resolve
         })
         requestHandlers.listSigningProviders = async () => ({
-            signingProviders: ['participant', 'wallet-kernel', 'fireblocks'],
+            signingProviders: [
+                { id: 'participant', label: 'participant' },
+                { id: 'wallet-kernel', label: 'wallet-kernel' },
+                { id: 'fireblocks', label: 'fireblocks' },
+            ],
         })
         requestHandlers.listSigningProviderKeys = () => keysDeferred
 
@@ -326,7 +350,11 @@ describe('UserUiAddParty', () => {
 
     it('shows a toast when no vault accounts are returned', async () => {
         requestHandlers.listSigningProviders = async () => ({
-            signingProviders: ['participant', 'wallet-kernel', 'fireblocks'],
+            signingProviders: [
+                { id: 'participant', label: 'participant' },
+                { id: 'wallet-kernel', label: 'wallet-kernel' },
+                { id: 'fireblocks', label: 'fireblocks' },
+            ],
         })
         requestHandlers.listSigningProviderKeys = async () => ({ keys: [] })
 
